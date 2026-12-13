@@ -64,3 +64,63 @@ export type Page<T> = {
   export function getGuest(eventId: string, guestId: string) {
     return getJson<Guest>(`/api/events/${eventId}/guests/${guestId}`);
   }
+
+  export type GuestUploadCreated = {
+    task_id: string;
+    filename: string;
+    status: string;
+  };
+
+  export type GuestUploadRowError = {
+    row: number;
+    name: string;
+    reason: string;
+  };
+
+  export type GuestUploadStatus = {
+    job_id: string;
+    status: "PENDING" | "PROCESSING" | "COMPLETED";
+    completed_batches: number;
+    total_batches: number;
+    processed_rows: number;
+    created_rows: number;
+    errors: GuestUploadRowError[];
+  };
+
+  async function readError(response: Response): Promise<string> {
+    try {
+      const data: unknown = await response.json();
+      if (data && typeof data === "object") {
+        const record = data as Record<string, unknown>;
+        if (typeof record.error === "string") return record.error;
+        const first = Object.values(record)[0];
+        if (Array.isArray(first) && typeof first[0] === "string") return first[0];
+        if (typeof first === "string") return first;
+      }
+    } catch {
+      // La respuesta no era JSON
+    }
+    return `Error ${response.status}`;
+  }
+
+  export async function uploadGuests(
+    eventCode: string,
+    file: File,
+  ): Promise<GuestUploadCreated> {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("event_code", eventCode);
+
+    const response = await fetch(`${API_URL}/api/guests`, {
+      method: "POST",
+      body,
+    });
+    if (!response.ok) {
+      throw new Error(await readError(response));
+    }
+    return response.json() as Promise<GuestUploadCreated>;
+  }
+
+  export function getGuestUploadStatus(jobId: string) {
+    return getJson<GuestUploadStatus>(`/api/guests/status/${jobId}/`);
+  }

@@ -1,31 +1,60 @@
 "use client";
 
 import { useState } from "react";
-import { CircleAlert, CircleCheck, Download, FileSpreadsheet, TriangleAlert, Upload } from "lucide-react";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Download, FileSpreadsheet, Upload } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogClose, DialogContent, DialogDescription,
   DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
-
-export type ImportStatus = "idle" | "processing" | "success" | "warning" | "error";
 
 interface ImportModalProps {
   eventName: string;
-  status: ImportStatus;
+  onUpload: (file: File) => void;
 }
 
-const required = ["guest_name", "party_size"];
+const required = ["guest_name", "party_size", "code"];
 const optional = ["label", "is_graduate", "rsvp_status", "ticket_status", "sale_price"];
+const MAX_SIZE = 5 * 1024 * 1024;
 
-export default function ImportModal({ eventName, status }: ImportModalProps) {
-  const [fileName, setFileName] = useState("");
+export default function ImportModal({ eventName, onUpload }: ImportModalProps) {
+  const [open, setOpen] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [error, setError] = useState("");
+
+  function reset() {
+    setFile(null);
+    setError("");
+  }
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) reset();
+  }
+
+  function handleFile(selected: File | null) {
+    if (!selected) {
+      setFile(null);
+      return;
+    }
+    if (selected.size > MAX_SIZE) {
+      setFile(null);
+      setError("El archivo supera el límite de 5 MB.");
+      return;
+    }
+    setFile(selected);
+    setError("");
+  }
+
+  function handleSubmit() {
+    if (!file) return;
+    onUpload(file);
+    handleOpenChange(false);
+  }
 
   return (
-    <Dialog onOpenChange={(open) => !open && setFileName("")}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button>
           <Upload /> Importar invitados
@@ -41,49 +70,18 @@ export default function ImportModal({ eventName, status }: ImportModalProps) {
         {/* El input transparente cubre la zona: permite clic y arrastrar */}
         <div className="relative flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-8 text-center transition-colors focus-within:border-violet-700 hover:border-violet-700 hover:bg-violet-50">
           <FileSpreadsheet className="size-10 text-violet-900" strokeWidth={1.25} aria-hidden />
-          <p className="break-all font-medium">{fileName || "Arrastra tu archivo o haz clic"}</p>
-          <p className="text-sm text-muted-foreground">CSV o XLSX, máximo 5 MB</p>
+          <p className="break-all font-medium">{file?.name || "Arrastra tu archivo o haz clic"}</p>
+          <p className="text-sm text-muted-foreground">CSV, máximo 5 MB</p>
           <input
             type="file"
-            accept=".csv,.xlsx"
+            accept=".csv"
             aria-label="Archivo de invitados"
             className="absolute inset-0 cursor-pointer opacity-0"
-            onChange={(e) => setFileName(e.target.files?.[0]?.name ?? "")}
+            onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
           />
         </div>
 
-        {status === "processing" && (
-          <Alert>
-            <Spinner />
-            <AlertTitle>Procesando archivo…</AlertTitle>
-          </Alert>
-        )}
-        {status === "success" && (
-          <Alert>
-            <CircleCheck />
-            <AlertTitle>Importación completada</AlertTitle>
-            <AlertDescription>25 invitados y 25 boletos creados.</AlertDescription>
-          </Alert>
-        )}
-        {status === "warning" && (
-          <Alert>
-            <TriangleAlert />
-            <AlertTitle>Importación parcial: 23 creados, 2 omitidos</AlertTitle>
-            <AlertDescription>
-              <ul className="list-disc pl-4">
-                <li>Fila 4: nombre duplicado en este evento.</li>
-                <li>Fila 9: party_size debe ser mayor o igual a 1.</li>
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
-        {status === "error" && (
-          <Alert variant="destructive">
-            <CircleAlert />
-            <AlertTitle>No se pudo importar</AlertTitle>
-            <AlertDescription>Falta el encabezado guest_name.</AlertDescription>
-          </Alert>
-        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
 
         <div className="space-y-2">
           <p className="text-sm font-medium">Columnas del archivo</p>
@@ -105,7 +103,9 @@ export default function ImportModal({ eventName, status }: ImportModalProps) {
           <DialogClose asChild>
             <Button variant="outline">Cancelar</Button>
           </DialogClose>
-          <Button disabled={status === "processing"}>Cargar archivo</Button>
+          <Button onClick={handleSubmit} disabled={!file}>
+            Cargar archivo
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import ImportModal from "../../components/ImportModal";
 import UploadPanel from "../../components/UploadPanel";
 import { useEvent, useGuests } from "@/hooks/useEvents";
+import { useGuestUploads } from "@/hooks/useGuestUploads";
 import { display } from "../../fonts";
 
 const months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
@@ -26,6 +27,7 @@ function formatDate(iso: string) {
 export default function EventDetail({ eventId }: { eventId: string }) {
   const eventQuery = useEvent(eventId);
   const guestsQuery = useGuests(eventId);
+  const uploads = useGuestUploads(eventQuery.data?.event_code ?? "", guestsQuery.refetch);
 
   if (eventQuery.loading || guestsQuery.loading) {
     return <p className="p-10 text-muted-foreground">Cargando…</p>;
@@ -52,7 +54,7 @@ export default function EventDetail({ eventId }: { eventId: string }) {
             {formatDate(event.start_date)} en {event.venue}
           </p>
         </div>
-        <ImportModal eventName={event.name} status="idle" />
+        <ImportModal eventName={event.name} onUpload={uploads.upload} />
       </header>
 
       {guests.length === 0 ? (
@@ -96,7 +98,7 @@ export default function EventDetail({ eventId }: { eventId: string }) {
         </ul>
       )}
 
-      <UploadPanel />
+      <UploadPanel uploads={uploads.items} />
     </main>
   );
 }

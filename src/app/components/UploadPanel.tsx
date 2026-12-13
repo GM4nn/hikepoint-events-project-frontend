@@ -6,14 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
-
-// Datos de ejemplo: se reemplazan por el estado que devuelve la API
-const uploads = [
-  { id: "3", file: "mesa_8.xlsx", status: "processing", progress: 60, summary: "Procesando, 60%", errors: [] },
-  { id: "2", file: "familia.csv", status: "warning", progress: 100, summary: "23 creados, 2 omitidos", errors: ["Fila 4: nombre duplicado en este evento.", "Fila 9: party_size debe ser mayor o igual a 1."] },
-  { id: "1", file: "amigos.xlsx", status: "success", progress: 100, summary: "25 invitados creados", errors: [] },
-  { id: "0", file: "lista_vieja.csv", status: "error", progress: 100, summary: "No se pudo importar", errors: ["Falta el encabezado guest_name."] },
-] as const;
+import type { GuestUploadItem } from "@/hooks/useGuestUploads";
 
 const icons = {
   processing: <Spinner className="size-5 text-violet-700" />,
@@ -22,12 +15,14 @@ const icons = {
   error: <CircleAlert className="size-5 text-rose-600" />,
 };
 
-export default function UploadPanel() {
+export default function UploadPanel({ uploads }: { uploads: GuestUploadItem[] }) {
   const [minimized, setMinimized] = useState(false);
-  const [closed, setClosed] = useState(false);
-  const active = uploads.filter((u) => u.status === "processing").length;
+  const [closedAtCount, setClosedAtCount] = useState<number | null>(null);
 
-  if (closed) return null;
+  if (uploads.length === 0) return null;
+  if (closedAtCount === uploads.length) return null;
+
+  const active = uploads.filter((u) => u.status === "processing").length;
 
   return (
     <aside aria-label="Cargas de archivos" className="fixed inset-x-4 bottom-4 z-40 sm:left-auto sm:w-80">
@@ -51,7 +46,7 @@ export default function UploadPanel() {
               variant="ghost"
               size="icon"
               className="size-8 hover:bg-white/10 hover:text-white"
-              onClick={() => setClosed(true)}
+              onClick={() => setClosedAtCount(uploads.length)}
               aria-label="Cerrar"
             >
               <X />
@@ -72,7 +67,12 @@ export default function UploadPanel() {
                 </div>
 
                 {u.status === "processing" && (
-                  <Progress value={u.progress} className="h-1" aria-label={`Progreso de ${u.file}`} />
+                  <div className="flex items-center gap-2">
+                    <Progress value={u.progress} className="h-1.5" aria-label={`Progreso de ${u.file}`} />
+                    <span className="w-9 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                      {u.progress}%
+                    </span>
+                  </div>
                 )}
 
                 {u.errors.length > 0 && (
