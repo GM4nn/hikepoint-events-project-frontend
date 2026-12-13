@@ -45,7 +45,7 @@ export default function EventsGrid() {
       <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {events.map((event, index) => {
           const { Icon, color } = covers[event.type] ?? fallback[index % fallback.length];
-          const total = event.guests ?? 0;
+          const total = event.total_guests ?? 0;
 
           return (
             <li key={event.id}>

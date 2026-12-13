@@ -18,6 +18,7 @@ export type Page<T> = {
     venue: string;
     city: string;
     guests: number | null;
+    total_guests: number;
     event_code: string;
     dress_code: string;
     cover_image: string;
