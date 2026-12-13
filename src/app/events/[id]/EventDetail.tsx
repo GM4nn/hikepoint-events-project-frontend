@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import ImportModal from "../../components/ImportModal";
+import UploadPanel from "../../components/UploadPanel";
+import { useEvent, useGuests } from "@/hooks/useEvents";
+import { display } from "../../fonts";
+
+const months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+const rsvpBadge = {
+  CONFIRMED: { text: "Confirmado", variant: "default" },
+  PENDING: { text: "Pendiente", variant: "secondary" },
+  DECLINED: { text: "Rechazado", variant: "destructive" },
+} as const;
+
+function formatDate(iso: string) {
+  const [year, month, day] = iso.split("-");
+  return `${Number(day)} de ${months[Number(month) - 1]} de ${year}`;
+}
+
+export default function EventDetail({ eventId }: { eventId: string }) {
+  const eventQuery = useEvent(eventId);
+  const guestsQuery = useGuests(eventId);
+
+  if (eventQuery.loading || guestsQuery.loading) {
+    return <p className="p-10 text-muted-foreground">Cargando…</p>;
+  }
+  if (eventQuery.error || !eventQuery.data) {
+    return <p className="p-10">No se encontró el evento.</p>;
+  }
+
+  const event = eventQuery.data;
+  const guests = guestsQuery.data?.results ?? [];
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-6 p-4 pb-32 md:p-10 md:pb-32">
+      <Button asChild variant="ghost" className="-ml-3">
+        <Link href="/">
+          <ArrowLeft /> Todos los eventos
+        </Link>
+      </Button>
+
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className={`${display.className} text-4xl font-bold tracking-tight`}>{event.name}</h1>
+          <p className="mt-2 text-muted-foreground">
+            {formatDate(event.start_date)} en {event.venue}
+          </p>
+        </div>
+        <ImportModal eventName={event.name} status="idle" />
+      </header>
+
+      {guests.length === 0 ? (
+        <p className="py-10 text-center text-muted-foreground">
+          Este evento no tiene invitados. Usa “Importar invitados” para agregarlos.
+        </p>
+      ) : (
+        <ul className="grid gap-5 md:grid-cols-2">
+          {guests.map((guest) => {
+            const rsvp = rsvpBadge[guest.rsvp_status as keyof typeof rsvpBadge] ?? rsvpBadge.PENDING;
+            return (
+              <li key={guest.id}>
+                <Card className="h-full flex-row gap-0 overflow-hidden py-0">
+                  <div className={`${display.className} flex w-28 shrink-0 flex-col items-center justify-center border-r-2 border-dashed border-white/50 bg-violet-950 py-6 text-white`}>
+                    <span className="text-5xl font-bold leading-none">{guest.party_size}</span>
+                    <span className="mt-2 text-sm text-amber-300">{guest.party_size === 1 ? "asiento" : "asientos"}</span>
+                  </div>
+                  <div className="flex-1 space-y-4 p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h2 className={`${display.className} text-xl font-semibold leading-tight`}>{guest.guest_name}</h2>
+                        <p className="mt-1 text-sm text-muted-foreground">{guest.label ?? "Sin etiqueta"}</p>
+                      </div>
+                      <Badge variant={rsvp.variant}>{rsvp.text}</Badge>
+                    </div>
+                    <dl className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <dt className="text-muted-foreground">Código</dt>
+                        <dd className="font-medium">{guest.code}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Grupo</dt>
+                        <dd className="font-medium">{guest.party_size}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <UploadPanel />
+    </main>
+  );
+}
