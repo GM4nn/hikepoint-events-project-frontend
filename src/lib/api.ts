@@ -111,7 +111,7 @@ export type Page<T> = {
     body.append("file", file);
     body.append("event_code", eventCode);
 
-    const response = await fetch(`${API_URL}/api/guests`, {
+    const response = await fetch(`${API_URL}/api/guests/`, {
       method: "POST",
       body,
     });
