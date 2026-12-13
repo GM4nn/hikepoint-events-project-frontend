@@ -20,7 +20,7 @@ export type GuestUploadItem = {
   errors: string[];
 };
 
-const SSE_URL = process.env.NEXT_PUBLIC_SSE_URL ?? "http://127.0.0.1:8001";
+const SSE_URL = "/sse";
 
 type BatchEvent = {
   job_id: string;
