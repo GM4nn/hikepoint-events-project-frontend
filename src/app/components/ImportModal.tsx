@@ -101,8 +101,10 @@ export default function ImportModal({ eventName, onUpload }: ImportModalProps) {
             ))}
           </div>
           <p className="text-xs text-muted-foreground">Las de color oscuro son obligatorias.</p>
-          <Button variant="link" className="h-auto px-0 has-[>svg]:px-0">
-            <Download /> Descargar plantilla
+          <Button asChild variant="link" className="h-auto px-0 has-[>svg]:px-0">
+            <a href="/backend/api/files/template/" download>
+              <Download /> Descargar plantilla
+            </a>
           </Button>
         </div>
 
