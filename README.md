@@ -1,36 +1,64 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Hikepoint · Frontend de eventos e invitados
 
-## Getting Started
+Aplicación web para consultar eventos e invitados e importar invitados desde un archivo CSV, con el avance de la carga en pantalla. Está construida con Next.js, TypeScript, Tailwind CSS y shadcn/ui.
 
-First, run the development server:
+Backend: [hikepoint-events-project-backend](https://github.com/GM4nn/hikepoint-events-project-backend)
+
+## Levantar en local
+
+### Requisitos
+
+- Node.js 20.9 o superior (incluye npm)
+- Git
+- El backend corriendo en local, con su API en el puerto `8000` y el servidor SSE en el `8001`. Los pasos están en el README del backend.
+
+### 1. Clonar el repositorio
+
+```bash
+git clone https://github.com/GM4nn/hikepoint-events-project-frontend.git
+cd hikepoint-events-project-frontend
+```
+
+### 2. Instalar las dependencias
+
+```bash
+npm install
+```
+
+### 3. Variables de entorno (opcional)
+
+Si el backend corre en las direcciones por defecto, este paso se puede omitir. Para usar otras, se crea el archivo `.env.local` en la raíz del proyecto:
+
+```properties
+API_URL=http://127.0.0.1:8000
+SSE_URL=http://127.0.0.1:8001
+```
+
+Las direcciones van sin `/` al final. Después de cambiarlas se debe reiniciar el servidor.
+
+### 4. Iniciar el servidor de desarrollo
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+La aplicación queda disponible en http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Comandos útiles
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Inicia el servidor de desarrollo |
+| `npm run build` | Genera la versión de producción |
+| `npm run start` | Sirve la versión generada |
+| `npm run lint` | Revisa el código |
 
-## Learn More
+## Cómo se conecta con el backend
 
-To learn more about Next.js, take a look at the following resources:
+El navegador no llama directo al backend: Next.js reenvía las peticiones según las reglas de `next.config.ts`.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| El navegador pide | Se reenvía a |
+|---|---|
+| `/backend/...` | `API_URL` |
+| `/sse/<canal>` | `SSE_URL` |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
