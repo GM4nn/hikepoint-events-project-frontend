@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import ImportModal from "../../components/ImportModal";
 import UploadPanel from "../../components/UploadPanel";
 import { useEvent, useGuests } from "@/hooks/useEvents";
@@ -12,6 +14,8 @@ import { useGuestUploads } from "@/hooks/useGuestUploads";
 import { display } from "../../fonts";
 
 const months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+
+const PAGE_SIZE = 20;
 
 const rsvpBadge = {
   CONFIRMED: { text: "Confirmado", variant: "default" },
@@ -26,10 +30,14 @@ function formatDate(iso: string) {
 
 export default function EventDetail({ eventId }: { eventId: string }) {
   const eventQuery = useEvent(eventId);
-  const guestsQuery = useGuests(eventId);
-  const uploads = useGuestUploads(eventQuery.data?.event_code ?? "", guestsQuery.refetch);
+  const [page, setPage] = useState(1);
+  const guestsQuery = useGuests(eventId, page, PAGE_SIZE);
+  const uploads = useGuestUploads(eventQuery.data?.event_code ?? "", () => {
+    setPage(1); // los recién importados salen en la primera página
+    guestsQuery.refetch();
+  });
 
-  if (eventQuery.loading || guestsQuery.loading) {
+  if (eventQuery.loading) {
     return <p className="p-10 text-muted-foreground">Cargando…</p>;
   }
   if (eventQuery.error || !eventQuery.data) {
@@ -38,6 +46,8 @@ export default function EventDetail({ eventId }: { eventId: string }) {
 
   const event = eventQuery.data;
   const guests = guestsQuery.data?.results ?? [];
+  const total = guestsQuery.data?.count ?? 0;
+  const totalPages = Math.ceil(total / PAGE_SIZE);
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 p-4 pb-32 md:p-10 md:pb-32">
@@ -56,7 +66,14 @@ export default function EventDetail({ eventId }: { eventId: string }) {
         </div>
         <ImportModal eventName={event.name} onUpload={uploads.upload} />
       </header>
-      {guests.length === 0 ? (
+
+      {guestsQuery.loading ? (
+        <div className="flex justify-center py-10">
+          <Spinner className="size-6" />
+        </div>
+      ) : guestsQuery.error ? (
+        <p className="py-10 text-center text-destructive">{guestsQuery.error}</p>
+      ) : guests.length === 0 ? (
         <p className="py-10 text-center text-muted-foreground">
           Este evento no tiene invitados. Usa “Importar invitados” para agregarlos.
         </p>
@@ -89,7 +106,7 @@ export default function EventDetail({ eventId }: { eventId: string }) {
                         <dd className="font-medium">
                           {guest.tickets.length === 0
                             ? "Sin boletos"
-                            : `${guest.tickets.length} (${guest.tickets.reduce((total, ticket) => total + ticket.number_of_seats, 0)} asientos)`}
+                            : `${guest.tickets.length} (${guest.party_size} ${guest.party_size === 1 ? "asiento" : "asientos"})`}
                         </dd>
                       </div>
                     </dl>
@@ -114,6 +131,22 @@ export default function EventDetail({ eventId }: { eventId: string }) {
             );
           })}
         </ul>
+      )}
+
+      {totalPages > 1 && (
+        <nav aria-label="Paginación de invitados" className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted-foreground">
+            Página {page} de {totalPages} · {total} invitados
+          </p>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setPage(page - 1)} disabled={page <= 1}>
+              <ChevronLeft /> Anterior
+            </Button>
+            <Button variant="outline" onClick={() => setPage(page + 1)} disabled={page >= totalPages}>
+              Siguiente <ChevronRight />
+            </Button>
+          </div>
+        </nav>
       )}
 
       <UploadPanel uploads={uploads.items} />
