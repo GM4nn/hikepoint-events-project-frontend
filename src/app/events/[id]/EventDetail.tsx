@@ -56,7 +56,6 @@ export default function EventDetail({ eventId }: { eventId: string }) {
         </div>
         <ImportModal eventName={event.name} onUpload={uploads.upload} />
       </header>
-
       {guests.length === 0 ? (
         <p className="py-10 text-center text-muted-foreground">
           Este evento no tiene invitados. Usa “Importar invitados” para agregarlos.
@@ -82,14 +81,33 @@ export default function EventDetail({ eventId }: { eventId: string }) {
                     </div>
                     <dl className="grid grid-cols-2 gap-2 text-sm">
                       <div>
-                        <dt className="text-muted-foreground">Código</dt>
+                        <dt className="text-muted-foreground">Código de invitado</dt>
                         <dd className="font-medium">{guest.code}</dd>
                       </div>
                       <div>
-                        <dt className="text-muted-foreground">Grupo</dt>
-                        <dd className="font-medium">{guest.party_size}</dd>
+                        <dt className="text-muted-foreground">Boletos</dt>
+                        <dd className="font-medium">
+                          {guest.tickets.length === 0
+                            ? "Sin boletos"
+                            : `${guest.tickets.length} (${guest.tickets.reduce((total, ticket) => total + ticket.number_of_seats, 0)} asientos)`}
+                        </dd>
                       </div>
                     </dl>
+                    {guest.tickets.length > 0 && (
+                      <>
+                        <p className="text-sm text-muted-foreground">Código de boleto</p>
+                        <ul className="space-y-1 text-sm">
+                          {guest.tickets.map((ticket) => (
+                            <li key={ticket.ticket_id} className="flex justify-between gap-2">
+                              <span className="font-mono">{ticket.ticket_code}</span>
+                              <span className="text-muted-foreground">
+                                {ticket.ticket_status === "PENDING" ? "Pendiente" : ticket.ticket_status}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
                   </div>
                 </Card>
               </li>

@@ -35,6 +35,15 @@ export type Page<T> = {
     code: string;
     rsvp_status: string;
     event: string;
+    tickets: Ticket[];
+  };
+
+  export type Ticket = {
+    ticket_id: string;
+    ticket_code: string;
+    ticket_status: string;
+    number_of_seats: number;
+    sale_price: string | null;
   };
   
   const API_URL = "/backend";

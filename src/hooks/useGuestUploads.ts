@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  getGuestUploadStatus,
-  uploadGuests,
-  type GuestUploadRowError,
-  type GuestUploadStatus,
-} from "@/lib/api";
+import { uploadGuests, type GuestUploadRowError } from "@/lib/api";
 
 export type GuestUploadStatusView = "processing" | "success" | "warning" | "error";
 
@@ -27,11 +22,18 @@ type BatchEvent = {
   total_batches: number;
   processed_rows: number;
   created_rows: number;
+  created_tickets: number;
   errors: GuestUploadRowError[];
 };
 
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+type UploadResult = {
+  created_rows: number;
+  created_tickets: number;
+  errors: GuestUploadRowError[];
+};
+
+function plural(count: number, one: string, many: string) {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 function makeLocalId() {
@@ -45,15 +47,16 @@ function formatErrors(errors: GuestUploadRowError[]) {
   return errors.map((error) => `Fila ${error.row}: ${error.reason}`);
 }
 
-function finalize(result: GuestUploadStatus): Partial<GuestUploadItem> {
+function finalize(result: UploadResult): Partial<GuestUploadItem> {
   const errors = formatErrors(result.errors);
+  const totals = `${plural(result.created_rows, "invitado", "invitados")} y ${plural(result.created_tickets, "boleto", "boletos")}`;
 
   if (errors.length === 0) {
     return {
       status: "success",
       progress: 100,
       created: result.created_rows,
-      summary: `${result.created_rows} ${result.created_rows === 1 ? "invitado creado" : "invitados creados"}`,
+      summary: `Se crearon ${totals}`,
       errors: [],
     };
   }
@@ -64,7 +67,7 @@ function finalize(result: GuestUploadStatus): Partial<GuestUploadItem> {
     created: result.created_rows,
     summary:
       result.created_rows > 0
-        ? `${result.created_rows} creados, ${errors.length} omitidos`
+        ? `Se crearon ${totals}. Filas omitidas: ${errors.length}`
         : "No se pudo importar",
     errors,
   };
@@ -90,61 +93,30 @@ export function useGuestUploads(eventCode: string, onImported?: () => void) {
   }
 
   function watchTask(taskId: string) {
-    const url = `${SSE_URL}/sse_task_${taskId}`;
-    console.log("[sse] connecting", url);
-    const source = new EventSource(url);
+    const source = new EventSource(`${SSE_URL}/sse_task_${taskId}`);
     sources.current.set(taskId, source);
 
-    source.onopen = () => console.log("[sse] open", taskId);
-
     let receivedBatches = 0;
-    let processedRows = 0;
     let createdRows = 0;
+    let createdTickets = 0;
     let errors: GuestUploadRowError[] = [];
 
-    const finish = async (totalBatches: number) => {
-      if (sources.current.get(taskId) !== source) return;
-      console.log("[sse] finish", taskId, totalBatches);
+    const finish = () => {
       source.close();
       sources.current.delete(taskId);
-
-      await sleep(800);
-
-      let result: GuestUploadStatus | null = null;
-      try {
-        result = await getGuestUploadStatus(taskId);
-      } catch {
-        result = null;
-      }
-      if (!mounted.current) return;
-
-      console.log("[sse] final status", result);
       updateItem(
         taskId,
-        result && result.status === "COMPLETED"
-          ? finalize(result)
-          : finalize({
-              job_id: taskId,
-              status: "COMPLETED",
-              completed_batches: totalBatches,
-              total_batches: totalBatches,
-              processed_rows: processedRows,
-              created_rows: createdRows,
-              errors,
-            }),
+        finalize({ created_rows: createdRows, created_tickets: createdTickets, errors }),
       );
       onImported?.();
     };
 
     source.addEventListener("batch_processed", (event) => {
-      const raw = (event as MessageEvent).data;
-      //console.log("[sse] raw", raw);
-      const payload = JSON.parse(raw) as BatchEvent;
-      console.log("[sse] batch_processed", payload);
+      const payload = JSON.parse((event as MessageEvent).data) as BatchEvent;
 
       receivedBatches += 1;
-      processedRows += payload.processed_rows;
       createdRows += payload.created_rows;
+      createdTickets += payload.created_tickets;
       errors = [...errors, ...payload.errors];
 
       const progress =
@@ -160,12 +132,11 @@ export function useGuestUploads(eventCode: string, onImported?: () => void) {
       });
 
       if (payload.total_batches > 0 && receivedBatches >= payload.total_batches) {
-        void finish(payload.total_batches);
+        finish();
       }
     });
 
     source.onerror = () => {
-      console.log("[sse] error", taskId, "readyState =", source.readyState);
       if (!mounted.current) return;
       updateItem(taskId, { summary: "Reconectando…" });
     };
@@ -189,14 +160,11 @@ export function useGuestUploads(eventCode: string, onImported?: () => void) {
 
     try {
       const created = await uploadGuests(eventCode, file);
-      console.log("[upload] created", created);
       if (!mounted.current) return;
 
       setItems((prev) =>
         prev.map((item) =>
-          item.id === localId
-            ? { ...item, id: created.task_id, summary: "En cola…" }
-            : item,
+          item.id === localId ? { ...item, id: created.task_id, summary: "En cola…" } : item,
         ),
       );
       watchTask(created.task_id);
@@ -206,13 +174,7 @@ export function useGuestUploads(eventCode: string, onImported?: () => void) {
       setItems((prev) =>
         prev.map((item) =>
           item.id === localId
-            ? {
-                ...item,
-                status: "error",
-                progress: 100,
-                summary: "No se pudo subir",
-                errors: [message],
-              }
+            ? { ...item, status: "error", progress: 100, summary: "No se pudo subir", errors: [message] }
             : item,
         ),
       );
