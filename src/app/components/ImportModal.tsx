@@ -38,6 +38,13 @@ export default function ImportModal({ eventName, onUpload }: ImportModalProps) {
       setFile(null);
       return;
     }
+
+    if (!/\.(csv|xlsx)$/i.test(selected.name)) {
+      setFile(null);
+      setError("Solo se aceptan archivos .csv o .xlsx.");
+      return;
+    }
+
     if (selected.size > MAX_SIZE) {
       setFile(null);
       setError("El archivo supera el límite de 5 MB.");
@@ -71,10 +78,10 @@ export default function ImportModal({ eventName, onUpload }: ImportModalProps) {
         <div className="relative flex flex-col items-center gap-2 rounded-xl border-2 border-dashed p-8 text-center transition-colors focus-within:border-violet-700 hover:border-violet-700 hover:bg-violet-50">
           <FileSpreadsheet className="size-10 text-violet-900" strokeWidth={1.25} aria-hidden />
           <p className="break-all font-medium">{file?.name || "Arrastra tu archivo o haz clic"}</p>
-          <p className="text-sm text-muted-foreground">CSV, máximo 5 MB</p>
+          <p className="text-sm text-muted-foreground">CSV o XLSX, máximo 5 MB</p>
           <input
             type="file"
-            accept=".csv"
+            accept=".csv,.xlsx"
             aria-label="Archivo de invitados"
             className="absolute inset-0 cursor-pointer opacity-0"
             onChange={(e) => handleFile(e.target.files?.[0] ?? null)}
